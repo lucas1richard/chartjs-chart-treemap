@@ -6,59 +6,59 @@ import squarify from './squarify';
 import {version} from '../package.json';
 import {arrayNotEqual, rectNotEqual, scaleRect} from './helpers/index';
 
-function buildData(tree, dataset, keys, mainRect) {
+function buildData(treeData, dataset, keys, mainRect) {
   const treeLeafKey = dataset.treeLeafKey || '_leaf';
-  if (isObject(tree)) {
-    tree = normalizeTreeToArray(keys, treeLeafKey, tree);
+  if (isObject(treeData)) {
+    treeData = normalizeTreeToArray(keys, treeLeafKey, treeData);
   }
   const groups = dataset.groups || [];
-  const glen = groups.length;
-  const sp = dataset.displayMode === 'headerBoxes' ? 0 : valueOrDefault(dataset.spacing, 0);
+  const groupsLength = groups.length;
+  const spacing = dataset.displayMode === 'headerBoxes' ? 0 : valueOrDefault(dataset.spacing, 0);
   const captions = dataset.captions || {};
   const font = toFont(captions.font);
   const padding = valueOrDefault(captions.padding, 3);
 
-  function recur(treeElements, gidx, rect, parent, gs) {
-    const g = getGroupKey(groups[gidx]);
-    const pg = (gidx > 0) && getGroupKey(groups[gidx - 1]);
-    const gdata = group(treeElements, g, keys, treeLeafKey, pg, parent, groups.filter((item, index) => index <= gidx));
-    const gsq = squarify(gdata, rect, keys, g, gidx, gs);
-    const ret = gsq.slice();
-    if (gidx < glen - 1) {
-      gsq.forEach((sq) => {
-        const bw = dataset.displayMode === 'headerBoxes'
+  function recur(elements, groupIndex, rectangle, parent, groupSum) {
+    const groupKey = getGroupKey(groups[groupIndex]);
+    const parentGroupKey = (groupIndex > 0) && getGroupKey(groups[groupIndex - 1]);
+    const groupedData = group(elements, groupKey, keys, treeLeafKey, parentGroupKey, parent, groups.filter((item, index) => index <= groupIndex));
+    const squarifiedData = squarify(groupedData, rectangle, keys, groupKey, groupIndex, groupSum);
+    const result = squarifiedData.slice();
+    if (groupIndex < groupsLength - 1) {
+      squarifiedData.forEach((square) => {
+        const borderWidth = dataset.displayMode === 'headerBoxes'
           ? {l: 0, r: 0, t: 0, b: 0}
-          : parseBorderWidth(dataset.borderWidth, sq.w / 2, sq.h / 2);
-        const subRect = {
-          ...rect,
-          x: sq.x + sp + bw.l,
-          y: sq.y + sp + bw.t,
-          w: sq.w - 2 * sp - bw.l - bw.r,
-          h: sq.h - 2 * sp - bw.t - bw.b,
+          : parseBorderWidth(dataset.borderWidth, square.w / 2, square.h / 2);
+        const subRectangle = {
+          ...rectangle,
+          x: square.x + spacing + borderWidth.l,
+          y: square.y + spacing + borderWidth.t,
+          w: square.w - 2 * spacing - borderWidth.l - borderWidth.r,
+          h: square.h - 2 * spacing - borderWidth.t - borderWidth.b,
         };
-        if (shouldDrawCaption(dataset.displayMode, subRect, captions)) {
-          const captionHeight = getCaptionHeight(dataset.displayMode, subRect, font, padding);
-          subRect.y += captionHeight;
-          subRect.h -= captionHeight;
+        if (shouldDrawCaption(dataset.displayMode, subRectangle, captions)) {
+          const captionHeight = getCaptionHeight(dataset.displayMode, subRectangle, font, padding);
+          subRectangle.y += captionHeight;
+          subRectangle.h -= captionHeight;
         }
         const children = [];
-        gdata.forEach((gEl) => {
-          children.push(...recur(gEl.children, gidx + 1, subRect, sq.g, sq.s));
+        groupedData.forEach((groupElement) => {
+          children.push(...recur(groupElement.children, groupIndex + 1, subRectangle, square.g, square.s));
         });
-        ret.push(...children);
-        sq.isLeaf = !children.length;
+        result.push(...children);
+        square.isLeaf = !children.length;
       });
     } else {
-      gsq.forEach((sq) => {
-        sq.isLeaf = true;
+      squarifiedData.forEach((square) => {
+        square.isLeaf = true;
       });
     }
-    return ret;
+    return result;
   }
 
-  const result = glen
-    ? recur(tree, 0, mainRect)
-    : squarify(tree, mainRect, keys);
+  const result = groupsLength
+    ? recur(treeData, 0, mainRect)
+    : squarify(treeData, mainRect, keys);
   return result.map((d) => {
     if (dataset.displayMode !== 'headerBoxes' || d.isLeaf) {
       return d;
@@ -102,19 +102,19 @@ export default class TreemapController extends DatasetController {
       return;
     }
 
-    const w = xScale.right - xScale.left;
-    const h = yScale.bottom - yScale.top;
-    const rect = {x: 0, y: 0, w, h, rtl: !!this.options.rtl, unsorted: !!this.options.unsorted};
+    const width = xScale.right - xScale.left;
+    const height = yScale.bottom - yScale.top;
+    const rectangle = {x: 0, y: 0, w: width, h: height, rtl: !!this.options.rtl, unsorted: !!this.options.unsorted};
 
-    if (rectNotEqual(this._rect, rect)) {
-      this._rect = rect;
+    if (rectNotEqual(this._rect, rectangle)) {
+      this._rect = rectangle;
       this._rectChanged = true;
     }
 
     if (this._rectChanged) {
-      xScale.max = w;
+      xScale.max = width;
       xScale.configure();
-      yScale.max = h;
+      yScale.max = height;
       yScale.configure();
     }
   }
@@ -124,20 +124,20 @@ export default class TreemapController extends DatasetController {
     const {data} = this.getMeta();
     const groups = dataset.groups || [];
     const keys = [dataset.key || ''].concat(dataset.sumKeys || []);
-    const tree = dataset.tree = dataset.tree || dataset.data || [];
+    const treeData = dataset.tree = dataset.tree || dataset.data || [];
 
     if (mode === 'reset') {
       // reset is called before 2nd configure and is only called if animations are enabled. So wen need an extra configure call here.
       this.configure();
     }
 
-    if (this._rectChanged || arrayNotEqual(this._keys, keys) || arrayNotEqual(this._groups, groups) || this._prevTree !== tree) {
+    if (this._rectChanged || arrayNotEqual(this._keys, keys) || arrayNotEqual(this._groups, groups) || this._prevTree !== treeData) {
       this._groups = groups.slice();
       this._keys = keys.slice();
-      this._prevTree = tree;
+      this._prevTree = treeData;
       this._rectChanged = false;
 
-      dataset.data = buildData(tree, dataset, this._keys, this._rect);
+      dataset.data = buildData(treeData, dataset, this._keys, this._rect);
       // @ts-ignore using private stuff
       this._dataCheck();
       // @ts-ignore using private stuff
@@ -147,7 +147,7 @@ export default class TreemapController extends DatasetController {
     this.updateElements(data, 0, data.length, mode);
   }
 
-  updateElements(rects, start, count, mode) {
+  updateElements(rectangleElements, start, count, mode) {
     const reset = mode === 'reset';
     const dataset = this.getDataset();
     const firstOpts = this._rect.options = this.resolveDataElementOptions(start, mode);
@@ -155,9 +155,9 @@ export default class TreemapController extends DatasetController {
     const includeOptions = this.includeOptions(mode, sharedOptions);
     const {xScale, yScale} = this.getMeta(this.index);
 
-    for (let i = start; i < start + count; i++) {
-      const options = sharedOptions || this.resolveDataElementOptions(i, mode);
-      const properties = scaleRect(dataset.data[i], xScale, yScale, options.spacing);
+    for (let index = start; index < start + count; index++) {
+      const options = sharedOptions || this.resolveDataElementOptions(index, mode);
+      const properties = scaleRect(dataset.data[index], xScale, yScale, options.spacing);
       if (reset) {
         properties.width = 0;
         properties.height = 0;
@@ -166,26 +166,26 @@ export default class TreemapController extends DatasetController {
       if (includeOptions) {
         properties.options = options;
       }
-      this.updateElement(rects[i], i, properties, mode);
+      this.updateElement(rectangleElements[index], index, properties, mode);
     }
 
     this.updateSharedOptions(sharedOptions, mode, firstOpts);
   }
 
   draw() {
-    const {ctx, chartArea} = this.chart;
-    const metadata = this.getMeta().data || [];
+    const {ctx: context, chartArea} = this.chart;
+    const elementMetadata = this.getMeta().data || [];
     const dataset = this.getDataset();
     const data = dataset.data;
 
-    clipArea(ctx, chartArea);
-    for (let i = 0, ilen = metadata.length; i < ilen; ++i) {
-      const rect = metadata[i];
-      if (!rect.hidden) {
-        rect.draw(ctx, data[i]);
+    clipArea(context, chartArea);
+    for (let index = 0, itemsLength = elementMetadata.length; index < itemsLength; ++index) {
+      const rectangleElement = elementMetadata[index];
+      if (!rectangleElement.hidden) {
+        rectangleElement.draw(context, data[index]);
       }
     }
-    unclipArea(ctx);
+    unclipArea(context);
   }
 }
 

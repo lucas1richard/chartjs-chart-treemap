@@ -2,18 +2,18 @@ import {sum, index, sort, flatten} from './utils';
 import Rect from './rect';
 import StatArray from './statArray';
 
-function compareAspectRatio(oldStat, newStat, args) {
-  if (oldStat.sum === 0) {
+function compareAspectRatio(currentStats, newStats, dimensions) {
+  if (currentStats.sum === 0) {
     return true;
   }
 
-  const [length] = args;
-  const os2 = oldStat.nsum * oldStat.nsum;
-  const ns2 = newStat.nsum * newStat.nsum;
-  const l2 = length * length;
-  const or = Math.max(l2 * oldStat.nmax / os2, os2 / (l2 * oldStat.nmin));
-  const nr = Math.max(l2 * newStat.nmax / ns2, ns2 / (l2 * newStat.nmin));
-  return nr <= or;
+  const [length] = dimensions;
+  const currentSumSquared = currentStats.nsum * currentStats.nsum;
+  const newSumSquared = newStats.nsum * newStats.nsum;
+  const lengthSquared = length * length;
+  const currentRatio = Math.max(lengthSquared * currentStats.nmax / currentSumSquared, currentSumSquared / (lengthSquared * currentStats.nmin));
+  const newRatio = Math.max(lengthSquared * newStats.nmax / newSumSquared, newSumSquared / (lengthSquared * newStats.nmin));
+  return newRatio <= currentRatio;
 }
 
 /**
@@ -25,50 +25,50 @@ function compareAspectRatio(oldStat, newStat, args) {
  * @param {number} [lvl]
  * @param {number} [gsum]
  */
-export default function squarify(values, rectangle, keys = [], grp, lvl, gsum) {
+export default function squarify(values, rectangle, propertyKeys = [], groupProperty, level, groupSum) {
   values = values || [];
   const rows = [];
-  const rect = new Rect(rectangle);
-  const row = new StatArray('value', rect.area / sum(values, keys[0]));
-  let length = rect.side;
-  const n = values.length;
-  let i, o;
+  const treemapRect = new Rect(rectangle);
+  const currentRow = new StatArray('value', treemapRect.area / sum(values, propertyKeys[0]));
+  let length = treemapRect.side;
+  const valuesCount = values.length;
+  let index, dataPoint;
 
-  if (!n) {
+  if (!valuesCount) {
     return rows;
   }
 
-  const tmp = values.slice();
-  let key = index(tmp, keys[0]);
+  const sortedValues = values.slice();
+  let valueAccessor = index(sortedValues, propertyKeys[0]);
 
   if (!rectangle?.unsorted) {
-    sort(tmp, key);
+    sort(sortedValues, valueAccessor);
   }
 
-  const val = (idx) => key ? +tmp[idx][key] : +tmp[idx];
-  const gval = (idx) => grp && tmp[idx][grp];
+  const getValue = (idx) => valueAccessor ? +sortedValues[idx][valueAccessor] : +sortedValues[idx];
+  const getGroupValue = (idx) => groupProperty && sortedValues[idx][groupProperty];
 
-  for (i = 0; i < n; ++i) {
-    o = {value: val(i), groupSum: gsum, _data: values[tmp[i]._idx], level: undefined, group: undefined};
-    if (grp) {
-      o.level = lvl;
-      o.group = gval(i);
-      const tmpRef = tmp[i];
-      o.values = keys.reduce(function(obj, k) {
-        obj[k] = +tmpRef[k];
+  for (index = 0; index < valuesCount; ++index) {
+    dataPoint = {value: getValue(index), groupSum: groupSum, _data: values[sortedValues[index]._idx], level: undefined, group: undefined};
+    if (groupProperty) {
+      dataPoint.level = level;
+      dataPoint.group = getGroupValue(index);
+      const valueReference = sortedValues[index];
+      dataPoint.values = propertyKeys.reduce(function(obj, k) {
+        obj[k] = +valueReference[k];
         return obj;
       }, {});
     }
-    o = row.pushIf(o, compareAspectRatio, length);
-    if (o) {
-      rows.push(rect.map(row));
-      length = rect.side;
-      row.reset();
-      row.push(o);
+    dataPoint = currentRow.pushIf(dataPoint, compareAspectRatio, length);
+    if (dataPoint) {
+      rows.push(treemapRect.map(currentRow));
+      length = treemapRect.side;
+      currentRow.reset();
+      currentRow.push(dataPoint);
     }
   }
-  if (row.length) {
-    rows.push(rect.map(row));
+  if (currentRow.length) {
+    rows.push(treemapRect.map(currentRow));
   }
   return flatten(rows);
 }

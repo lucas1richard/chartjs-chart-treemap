@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Treemap with Grouping Example</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+            justify-content: center;
+        }
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button.active {
+            background: #007acc;
+            color: white;
+        }
+        button:not(.active) {
+            background: #e0e0e0;
+            color: #333;
+        }
+        .container {
+            text-align: center;
+        }
+        svg {
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: white;
+            margin: 20px 0;
+        }
+        .treemap-rect {
+            cursor: pointer;
+        }
+        .treemap-text {
+            fill: white;
+            font-weight: bold;
+            text-anchor: middle;
+            dominant-baseline: middle;
+            pointer-events: none;
+        }
+        .info {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <h1>Treemap with Grouping</h1>
+    
+    <div class="controls">
+        <button class="active" onclick="loadFinancialData()">Financial Data</button>
+        <button onclick="loadSalesData()">Sales Data</button>
+        <button onclick="loadSimpleGrouped()">Simple Grouped</button>
+    </div>
+
+    <div class="container">
+        <svg id="treemap-svg" width="800" height="500"></svg>
+        <div class="info" id="info-panel">
+            <h3 id="data-title">Financial Portfolio - Grouped by Sector and Industry</h3>
+            <p>Click on rectangles to see details. Colors represent different groups and performance.</p>
+        </div>
+    </div>
+
+    <script src="standalone-treemap.js"></script>
+    <script>
+        // Financial data with two-level grouping
+        const financialData = [
+            // Technology Sector
+            { name: 'AAPL', value: 150000, sector: 'Technology', industry: 'Hardware', change: 2.5 },
+            { name: 'MSFT', value: 140000, sector: 'Technology', industry: 'Software', change: 1.8 },
+            { name: 'GOOGL', value: 120000, sector: 'Technology', industry: 'Internet', change: -0.8 },
+            { name: 'NVDA', value: 80000, sector: 'Technology', industry: 'Semiconductors', change: 5.2 },
+            
+            // Financial Sector
+            { name: 'JPM', value: 90000, sector: 'Financial', industry: 'Banking', change: 1.9 },
+            { name: 'BAC', value: 60000, sector: 'Financial', industry: 'Banking', change: 2.1 },
+            { name: 'V', value: 70000, sector: 'Financial', industry: 'Payments', change: 2.8 },
+            
+            // Healthcare Sector
+            { name: 'JNJ', value: 75000, sector: 'Healthcare', industry: 'Pharma', change: 0.5 },
+            { name: 'UNH', value: 95000, sector: 'Healthcare', industry: 'Insurance', change: 3.1 }
+        ];
+
+        const salesData = [
+            // Regional sales data
+            { product: 'Laptops', sales: 450000, region: 'North America', country: 'USA' },
+            { product: 'Phones', sales: 680000, region: 'North America', country: 'USA' },
+            { product: 'Tablets', sales: 230000, region: 'North America', country: 'Canada' },
+            
+            { product: 'Laptops', sales: 320000, region: 'Europe', country: 'Germany' },
+            { product: 'Phones', sales: 420000, region: 'Europe', country: 'Germany' },
+            { product: 'Tablets', sales: 280000, region: 'Europe', country: 'France' },
+            
+            { product: 'Phones', sales: 1200000, region: 'Asia', country: 'China' },
+            { product: 'Laptops', sales: 800000, region: 'Asia', country: 'China' },
+            { product: 'Tablets', sales: 650000, region: 'Asia', country: 'Japan' }
+        ];
+
+        const simpleGroupedData = [
+            { name: 'Item A1', value: 100, group: 'Group A' },
+            { name: 'Item A2', value: 80, group: 'Group A' },
+            { name: 'Item B1', value: 120, group: 'Group B' },
+            { name: 'Item B2', value: 90, group: 'Group B' },
+            { name: 'Item C1', value: 150, group: 'Group C' },
+            { name: 'Item C2', value: 70, group: 'Group C' }
+        ];
+
+        const layout = new TreemapLayout();
+
+        function getColor(item, level = 0) {
+            const colors = {
+                'Technology': ['#3498db', '#2980b9'],
+                'Financial': ['#e74c3c', '#c0392b'],
+                'Healthcare': ['#2ecc71', '#27ae60'],
+                'North America': ['#9b59b6', '#8e44ad'],
+                'Europe': ['#1abc9c', '#16a085'],
+                'Asia': ['#f39c12', '#e67e22'],
+                'Group A': ['#ff6b6b', '#ee5a5a'],
+                'Group B': ['#4ecdc4', '#45b7aa'],
+                'Group C': ['#45b7d1', '#3498db']
+            };
+
+            const groupKey = item.sector || item.region || item.group;
+            if (colors[groupKey]) {
+                return colors[groupKey][level % colors[groupKey].length];
+            }
+
+            // Default color based on performance if available
+            if (item.change !== undefined) {
+                return item.change > 0 ? '#27ae60' : '#e74c3c';
+            }
+
+            return '#95a5a6';
+        }
+
+        function renderTreemap(data, title, options = {}) {
+            document.getElementById('data-title').textContent = title;
+            
+            const svg = document.getElementById('treemap-svg');
+            svg.innerHTML = '';
+            
+            const container = { width: 800, height: 500 };
+            const rectangles = layout.compute(data, container, options);
+            
+            rectangles.forEach((rect, index) => {
+                // Create rectangle
+                const rectElement = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                rectElement.setAttribute('x', rect.x);
+                rectElement.setAttribute('y', rect.y);
+                rectElement.setAttribute('width', rect.width);
+                rectElement.setAttribute('height', rect.height);
+                rectElement.setAttribute('fill', getColor(rect.data, rect.level || 0));
+                rectElement.setAttribute('stroke', 'white');
+                rectElement.setAttribute('stroke-width', '2');
+                rectElement.setAttribute('class', 'treemap-rect');
+                
+                // Add hover effect
+                rectElement.addEventListener('mouseenter', () => {
+                    rectElement.style.opacity = '0.8';
+                });
+                rectElement.addEventListener('mouseleave', () => {
+                    rectElement.style.opacity = '1';
+                });
+                
+                // Add click handler
+                rectElement.addEventListener('click', () => {
+                    let info = `Clicked: ${rect.data.name || rect.data.product || 'Item'}\\n`;
+                    info += `Value: ${rect.value.toLocaleString()}\\n`;
+                    if (rect.group) info += `Group: ${rect.group}\\n`;
+                    if (rect.level !== undefined) info += `Level: ${rect.level}\\n`;
+                    alert(info);
+                });
+                
+                svg.appendChild(rectElement);
+                
+                // Add text label
+                if (rect.width > 50 && rect.height > 20) {
+                    const textElement = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    textElement.setAttribute('x', rect.x + rect.width / 2);
+                    textElement.setAttribute('y', rect.y + rect.height / 2);
+                    textElement.setAttribute('class', 'treemap-text');
+                    textElement.setAttribute('font-size', '12');
+                    
+                    let label = rect.data.name || rect.data.product || rect.value.toString();
+                    if (label.length > 8) {
+                        label = label.substring(0, 6) + '..';
+                    }
+                    
+                    textElement.textContent = label;
+                    svg.appendChild(textElement);
+                }
+            });
+            
+            console.log('Generated rectangles:', rectangles);
+        }
+
+        function setActiveButton(button) {
+            document.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
+            button.classList.add('active');
+        }
+
+        function loadFinancialData() {
+            setActiveButton(event.target);
+            renderTreemap(
+                financialData, 
+                'Financial Portfolio - Grouped by Sector → Industry',
+                { 
+                    valueKey: 'value', 
+                    groups: ['sector', 'industry'],
+                    spacing: 3
+                }
+            );
+        }
+
+        function loadSalesData() {
+            setActiveButton(event.target);
+            renderTreemap(
+                salesData,
+                'Sales Data - Grouped by Region → Country',
+                { 
+                    valueKey: 'sales', 
+                    groups: ['region', 'country'],
+                    spacing: 4
+                }
+            );
+        }
+
+        function loadSimpleGrouped() {
+            setActiveButton(event.target);
+            renderTreemap(
+                simpleGroupedData,
+                'Simple Data - Grouped by Category',
+                { 
+                    valueKey: 'value', 
+                    groups: ['group'],
+                    spacing: 2
+                }
+            );
+        }
+
+        // Load initial data
+        loadFinancialData();
+    </script>
+</body>
+</html>

@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Treemap with Grouping - Advanced Example</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin: 20px 0;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: all 0.2s;
+    }
+
+    button.active {
+      background: #007acc;
+      color: white;
+    }
+
+    button:not(.active) {
+      background: #e0e0e0;
+      color: #333;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    svg {
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      background: white;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .treemap-rect {
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+
+    .treemap-rect:hover {
+      opacity: 0.8 !important;
+    }
+
+    .treemap-text {
+      fill: white;
+      font-weight: bold;
+      text-anchor: middle;
+      dominant-baseline: middle;
+      pointer-events: none;
+      text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    .info-panel {
+      margin-top: 20px;
+      padding: 20px;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      max-width: 800px;
+    }
+
+    .selected-info {
+      background: #f0f8ff;
+      border-left: 4px solid #007acc;
+      padding: 15px;
+      margin: 10px 0;
+    }
+
+    .data-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-top: 15px;
+    }
+
+    .stat-card {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 6px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: bold;
+      color: #007acc;
+    }
+
+    .stat-label {
+      font-size: 14px;
+      color: #666;
+      margin-top: 5px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="header">
+    <h1>🌳 Advanced Treemap with Grouping</h1>
+    <p>Demonstrates hierarchical grouping capabilities of the standalone treemap library</p>
+  </div>
+
+  <div class="controls">
+    <button class="active" onclick="loadFinancialData()">Financial Portfolio</button>
+    <button onclick="loadSalesData()">Sales by Region</button>
+    <button onclick="loadTechData()">Tech Companies</button>
+    <button onclick="loadSimpleGrouped()">Simple Grouped</button>
+  </div>
+
+  <div class="container">
+    <svg id="treemap-svg" width="900" height="600"></svg>
+
+    <div class="info-panel">
+      <h3 id="data-title">Financial Portfolio - Grouped by Sector and Industry</h3>
+      <div id="selected-info" class="selected-info" style="display: none;">
+        <h4>Selected Item</h4>
+        <div id="selected-details"></div>
+      </div>
+      <div class="data-stats" id="data-stats"></div>
+    </div>
+  </div>
+
+  <script src="standalone-treemap.js"></script>
+  <script>
+    // Complex financial portfolio data with multiple grouping levels
+    const financialData = [
+      // Technology Sector
+      { name: 'AAPL', value: 150000, sector: 'Technology', industry: 'Consumer Electronics', change: 2.5 },
+      { name: 'MSFT', value: 140000, sector: 'Technology', industry: 'Software', change: 1.8 },
+      { name: 'GOOGL', value: 120000, sector: 'Technology', industry: 'Internet', change: -0.8 },
+      { name: 'NVDA', value: 80000, sector: 'Technology', industry: 'Semiconductors', change: 5.2 },
+      { name: 'CRM', value: 40000, sector: 'Technology', industry: 'Software', change: 0.9 },
+
+      // Financial Sector
+      { name: 'JPM', value: 90000, sector: 'Financial', industry: 'Banking', change: 1.9 },
+      { name: 'BAC', value: 60000, sector: 'Financial', industry: 'Banking', change: 2.1 },
+      { name: 'BRK-B', value: 85000, sector: 'Financial', industry: 'Insurance', change: 1.2 },
+      { name: 'V', value: 70000, sector: 'Financial', industry: 'Payment Processing', change: 2.8 },
+
+      // Healthcare Sector
+      { name: 'JNJ', value: 75000, sector: 'Healthcare', industry: 'Pharmaceuticals', change: 0.5 },
+      { name: 'PFE', value: 45000, sector: 'Healthcare', industry: 'Pharmaceuticals', change: -1.2 },
+      { name: 'UNH', value: 95000, sector: 'Healthcare', industry: 'Health Insurance', change: 3.1 },
+
+      // Energy Sector
+      { name: 'XOM', value: 50000, sector: 'Energy', industry: 'Oil & Gas', change: 3.2 },
+      { name: 'CVX', value: 45000, sector: 'Energy', industry: 'Oil & Gas', change: 2.8 }
+    ];
+
+    const salesData = [
+      // North America
+      { product: 'Laptops', sales: 450000, region: 'North America', country: 'USA' },
+      { product: 'Phones', sales: 680000, region: 'North America', country: 'USA' },
+      { product: 'Tablets', sales: 230000, region: 'North America', country: 'USA' },
+      { product: 'Laptops', sales: 180000, region: 'North America', country: 'Canada' },
+      { product: 'Phones', sales: 250000, region: 'North America', country: 'Canada' },
+
+      // Europe
+      { product: 'Laptops', sales: 320000, region: 'Europe', country: 'Germany' },
+      { product: 'Phones', sales: 420000, region: 'Europe', country: 'Germany' },
+      { product: 'Laptops', sales: 280000, region: 'Europe', country: 'France' },
+      { product: 'Phones', sales: 350000, region: 'Europe', country: 'France' },
+      { product: 'Tablets', sales: 150000, region: 'Europe', country: 'UK' },
+
+      // Asia
+      { product: 'Phones', sales: 1200000, region: 'Asia', country: 'China' },
+      { product: 'Laptops', sales: 800000, region: 'Asia', country: 'China' },
+      { product: 'Phones', sales: 650000, region: 'Asia', country: 'Japan' },
+      { product: 'Tablets', sales: 300000, region: 'Asia', country: 'Japan' }
+    ];
+
+    const techCompaniesData = [
+      // FAANG Companies by Market Cap
+      { name: 'Apple', marketCap: 2800000, category: 'FAANG', founded: 1976 },
+      { name: 'Microsoft', marketCap: 2400000, category: 'Big Tech', founded: 1975 },
+      { name: 'Alphabet', marketCap: 1600000, category: 'FAANG', founded: 1998 },
+      { name: 'Amazon', marketCap: 1500000, category: 'FAANG', founded: 1994 },
+      { name: 'Meta', marketCap: 800000, category: 'FAANG', founded: 2004 },
+      { name: 'Netflix', marketCap: 180000, category: 'FAANG', founded: 1997 },
+
+      // Other Big Tech
+      { name: 'Tesla', marketCap: 900000, category: 'Big Tech', founded: 2003 },
+      { name: 'NVIDIA', marketCap: 1100000, category: 'Big Tech', founded: 1993 },
+      { name: 'Salesforce', marketCap: 200000, category: 'Enterprise', founded: 1999 },
+      { name: 'Adobe', marketCap: 230000, category: 'Enterprise', founded: 1982 }
+    ];
+
+    const simpleGroupedData = [
+      { name: 'A1', value: 100, group: 'Group A' },
+      { name: 'A2', value: 80, group: 'Group A' },
+      { name: 'A3', value: 60, group: 'Group A' },
+      { name: 'B1', value: 120, group: 'Group B' },
+      { name: 'B2', value: 90, group: 'Group B' },
+      { name: 'C1', value: 150, group: 'Group C' },
+      { name: 'C2', value: 70, group: 'Group C' },
+      { name: 'C3', value: 40, group: 'Group C' }
+    ];
+
+    const layout = new TreemapLayout();
+    let currentData = null;
+    let selectedItem = null;
+
+    function getColorByGroup(item, groupLevel = 0) {
+      const colors = {
+        // Sector colors
+        'Technology': ['#3498db', '#2980b9', '#1f6fb8'],
+        'Financial': ['#e74c3c', '#c0392b', '#a93226'],
+        'Healthcare': ['#2ecc71', '#27ae60', '#229954'],
+        'Energy': ['#f39c12', '#e67e22', '#d35400'],
+
+        // Region colors
+        'North America': ['#9b59b6', '#8e44ad', '#7d3c98'],
+        'Europe': ['#1abc9c', '#16a085', '#138d75'],
+        'Asia': ['#f1c40f', '#f39c12', '#e67e22'],
+
+        // Category colors
+        'FAANG': ['#e74c3c', '#c0392b', '#a93226'],
+        'Big Tech': ['#3498db', '#2980b9', '#1f6fb8'],
+        'Enterprise': ['#2ecc71', '#27ae60', '#229954'],
+
+        // Generic group colors
+        'Group A': ['#ff6b6b', '#ee5a5a', '#d64545'],
+        'Group B': ['#4ecdc4', '#45b7aa', '#3ca395'],
+        'Group C': ['#45b7d1', '#3498db', '#2980b9']
+      };
+
+      // Performance-based coloring for financial data
+      if (item.change !== undefined) {
+        const baseColors = colors[item.sector] || ['#95a5a6', '#7f8c8d', '#6c7b7d'];
+        const intensity = Math.min(Math.abs(item.change) / 4, 1);
+        const alpha = 0.6 + intensity * 0.4;
+
+        if (item.change > 0) {
+          return item.change > 2 ? '#27ae60' : baseColors[0] + Math.floor(alpha * 255).toString(16).padStart(2, '0');
+        } else {
+          return item.change < -1 ? '#e74c3c' : baseColors[0] + '99';
+        }
+      }
+
+      // Group-based coloring
+      const groupKey = item.sector || item.region || item.category || item.group;
+      if (colors[groupKey]) {
+        return colors[groupKey][groupLevel % colors[groupKey].length];
+      }
+
+      // Fallback: rainbow based on hash
+      let hash = 0;
+      const str = JSON.stringify(item).substring(0, 20);
+      for (let i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      const hue = Math.abs(hash) % 360;
+      return `hsl(${hue}, 65%, ${55 + groupLevel * 10}%)`;
+    }
+    function renderTreemap(data, title, options = {}) {
+      currentData = data;
+      document.getElementById('data-title').textContent = title;
+
+      const svg = document.getElementById('treemap-svg');
+      svg.innerHTML = '';
+
+      const container = { width: 900, height: 600 };
+      const rectangles = layout.compute(data, container, options);
+
+      rectangles.forEach((rect, index) => {
+        // Create rectangle element
+        const rectElement = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rectElement.setAttribute('x', rect.x);
+        rectElement.setAttribute('y', rect.y);
+        rectElement.setAttribute('width', rect.width);
+        rectElement.setAttribute('height', rect.height);
+        rectElement.setAttribute('fill', getColorByGroup(rect.data, rect.level || 0));
+        rectElement.setAttribute('stroke', 'white');
+        rectElement.setAttribute('stroke-width', rect.level ? '3' : '2');
+        rectElement.setAttribute('class', 'treemap-rect');
+        // Add click handler
+        rectElement.addEventListener('click', () => {
+          selectedItem = rect;
+          showSelectedInfo(rect);
+        });
+        svg.appendChild(rectElement);
+        //                 // Add text label if rectangle is large enough
+        if (rect.width > 60 && rect.height > 25) {
+          const textElement = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          textElement.setAttribute('x', rect.x + rect.width / 2);
+          textElement.setAttribute('y', rect.y + rect.height / 2);
+          textElement.setAttribute('class', 'treemap-text');
+
+          // Adjust font size based on rectangle size
+          const fontSize = Math.max(10, Math.min(14, rect.width / 8, rect.height / 3));
+          textElement.setAttribute('font-size', fontSize);
+
+          let label = rect.data.name || rect.data.product || rect.value.toString();
+          if (label.length > 10) {
+            label = label.substring(0, 8) + '..';
+          }
+
+          textElement.textContent = label;
+          svg.appendChild(textElement);
+        }
+      });
+
+      updateDataStats(rectangles);
+      console.log('Generated rectangles:', rectangles);
+    }
+
+    function showSelectedInfo(rect) {
+      const infoDiv = document.getElementById('selected-info');
+      const detailsDiv = document.getElementById('selected-details');
+
+      infoDiv.style.display = 'block';
+
+      let details = `<strong>${rect.data.name || rect.data.product || 'Item'}</strong><br>`;
+      details += `Value: ${rect.value.toLocaleString()}<br>`;
+      details += `Dimensions: ${rect.width.toFixed(1)} × ${rect.height.toFixed(1)}<br>`;
+
+      if (rect.group) {
+        details += `Group: ${rect.group}<br>`;
+        details += `Level: ${rect.level}<br>`;
+      }
+
+      if (rect.data.change !== undefined) {
+        details += `Change: ${rect.data.change > 0 ? '+' : ''}${rect.data.change.toFixed(1)}%<br>`;
+      }
+
+      // Add all other properties
+      Object.keys(rect.data).forEach(key => {
+        if (!['name', 'value', 'product'].includes(key)) {
+          details += `${key}: ${rect.data[key]}<br>`;
+        }
+      });
+
+      detailsDiv.innerHTML = details;
+    }
+
+    function updateDataStats(rectangles) {
+      const statsDiv = document.getElementById('data-stats');
+
+      const totalValue = rectangles.reduce((sum, rect) => sum + rect.value, 0);
+      const avgValue = totalValue / rectangles.length;
+      const maxValue = Math.max(...rectangles.map(rect => rect.value));
+      const minValue = Math.min(...rectangles.map(rect => rect.value));
+
+      // Count groups if available
+      const groups = new Set(rectangles.map(rect => rect.group).filter(g => g));
+
+      statsDiv.innerHTML = `
+                        <div class=\"stat-card\">
+                            <div class=\"stat-value\">${rectangles.length}</div>
+                            <div class=\"stat-label\">Total Items</div>
+                        </div>
+                        <div class=\"stat-card\">
+                            <div class=\"stat-value\">${totalValue.toLocaleString()}</div>
+                            <div class=\"stat-label\">Total Value</div>
+                        </div>
+                        <div class=\"stat-card\">
+                            <div class=\"stat-value\">${avgValue.toFixed(0).toLocaleString()}</div>
+                            <div class=\"stat-label\">Average Value</div>
+                        </div>
+                        ${groups.size > 0 ? `
+                        <div class=\"stat-card\">
+                            <div class=\"stat-value\">${groups.size}</div>
+                            <div class=\"stat-label\">Groups</div>
+                        </div>` : ''}
+                    `;
+    }
+
+    function setActiveButton(activeButton) {
+      document.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
+      activeButton.classList.add('active');
+    }
+
+    function loadFinancialData() {
+      // setActiveButton(event.target);
+      renderTreemap(
+        financialData,
+        'Financial Portfolio - Grouped by Sector → Industry',
+        {
+          valueKey: 'value',
+          groups: ['sector', 'industry'],
+          spacing: 3
+        }
+      );
+    }
+
+    function loadSalesData() {
+      // setActiveButton(event.target);
+      renderTreemap(
+        salesData,
+        'Global Sales Data - Grouped by Region → Country',
+        {
+          valueKey: 'sales',
+          groups: ['region', 'country'],
+          spacing: 4
+        }
+      );
+    }
+
+    function loadTechData() {
+      // setActiveButton(event.target);
+      renderTreemap(
+        techCompaniesData,
+        'Tech Companies - Grouped by Category',
+        {
+          valueKey: 'marketCap',
+          groups: ['category'],
+          spacing: 5
+        }
+      );
+    }
+
+    function loadSimpleGrouped() {
+      // setActiveButton(event.target);
+      renderTreemap(
+        simpleGroupedData,
+        'Simple Grouped Data - Single Level Grouping',
+        {
+          valueKey: 'value',
+          groups: ['group'],
+          spacing: 2
+        }
+      );
+    }
+
+    // Load initial data
+    loadFinancialData();
+
+    // Hide selected info initially
+    document.getElementById('selected-info').style.display = 'none';
+  </script>
+</body>
+
+</html>

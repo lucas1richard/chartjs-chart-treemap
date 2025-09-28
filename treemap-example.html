@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Standalone Treemap Example</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background-color: #00a;
+    }
+
+    .container {
+      margin: 20px 0;
+    }
+
+    svg {
+      /* border: 1px solid #fff; */
+    }
+
+    .treemap-rect {
+      stroke: white;
+      stroke-width: 0;
+      cursor: pointer;
+    }
+
+    .treemap-text {
+      fill: white;
+      font-size: 8px;
+      font-weight: bold;
+      text-anchor: middle;
+      dominant-baseline: middle;
+      pointer-events: none;
+    }
+
+    .controls {
+      margin: 20px 0;
+    }
+
+    button {
+      margin: 5px;
+      padding: 10px 15px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Standalone Treemap Layout Library</h1>
+
+  <div class="controls">
+    <button onclick="loadStockData()">Stock Portfolio</button>
+    <button onclick="loadSalesData()">Sales Data</button>
+    <button onclick="loadSimpleData()">Simple Numbers</button>
+  </div>
+
+  <div class="container">
+    <h3 id="data-title">Stock Portfolio Example</h3>
+    <svg id="treemap-svg" width="800" height="500"></svg>
+  </div>
+
+  <script src="./standalone-treemap.js"></script>
+  <script>
+    // Sample data sets
+    const stockData = [
+      { name: 'AAPL', value: 1, change: 2.5, sector: 'Technology', category: 'A' },
+      { name: 'MSFT', value: 2, change: 1.8, sector: 'Technology', category: 'AB' },
+      { name: 'GOOGL', value: 3, change: -0.8, sector: 'Technology', category: 'AC' },
+      { name: 'JPM', value: 4, change: 1.9, sector: 'Financial', category: 'B' },
+      { name: 'BAC', value: 7, change: 2.1, sector: 'Financial', category: 'BE' },
+      { name: 'XOM', value: 6, change: 3.2, sector: 'Energy', category: 'D' },
+      { name: 'JNJ', value: 5, change: 0.5, sector: 'Healthcare', category: 'C' },
+      { name: 'PFE', value: 8, change: -1.2, sector: 'Healthcare', category: 'DC' }
+    ];
+
+    const salesData = [
+      { product: 'Laptops', value: 150000, category: 'Electronics' },
+      { product: 'Smartphones', value: 230000, category: 'Electronics' },
+      { product: 'Headphones', value: 45000, category: 'Electronics' },
+      { product: 'Books', value: 35000, category: 'Media' },
+      { product: 'Games', value: 65000, category: 'Media' },
+      { product: 'Furniture', value: 85000, category: 'Home' },
+      { product: 'Appliances', value: 120000, category: 'Home' }
+    ];
+
+    const simpleData = [15, 6, 6, 5, 4, 3, 2, 2, 1];
+
+    const layout = new TreemapLayout();
+
+    function getColor(item, index) {
+      // Color based on performance/category
+      if (item.change !== undefined) {
+        // Stock data - green for positive, red for negative
+        const intensity = Math.min(Math.abs(item.change) / 3, 1);
+        if (item.change > 0) {
+          return `rgba(0, 150, 0, ${0.4 + intensity * 0.6})`;
+        } else {
+          return `rgba(200, 0, 0, ${0.4 + intensity * 0.6})`;
+        }
+      } else if (item.category) {
+        // Sales data - different colors per category
+        const colors = {
+          'Electronics': '#3498db',
+          'Media': '#e74c3c',
+          'Home': '#2ecc71'
+        };
+        return colors[item.category] || '#95a5a6';
+      } else {
+        // Simple data - gradient based on position
+        const hue = (index * 137.5) % 360;
+        return `hsl(${hue}, 70%, 50%)`;
+      }
+    }
+
+    function renderTreemap(data, title = 'Treemap') {
+      document.getElementById('data-title').textContent = title;
+
+      const svg = document.getElementById('treemap-svg');
+      svg.innerHTML = ''; // Clear previous content
+
+      const container = { width: 800, height: 500 };
+      const rectangles = layout.compute(data, container, { valueKey: 'value', groups: ['sector', 'name'], spacing: 14 });
+
+      rectangles.forEach((rect, index) => {
+        // Create rectangle element
+        const rectElement = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rectElement.setAttribute('x', rect.x);
+        rectElement.setAttribute('y', rect.y);
+        rectElement.setAttribute('width', rect.width);
+        rectElement.setAttribute('height', rect.height);
+        rectElement.setAttribute('fill', getColor(rect.data, index));
+        rectElement.setAttribute('class', 'treemap-rect');
+
+        // Add hover effect
+        rectElement.addEventListener('mouseenter', () => {
+          rectElement.style.opacity = '0.8';
+        });
+        rectElement.addEventListener('mouseleave', () => {
+          rectElement.style.opacity = '1';
+        });
+
+        // Add click handler
+        rectElement.addEventListener('click', () => {
+          alert(`Item: ${JSON.stringify(rect.data, null, 2)}`);
+        });
+
+        svg.appendChild(rectElement);
+
+        // Add text label if rectangle is large enough
+        if (rect.width > 50 && rect.height > 20) {
+          const textElement = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          textElement.setAttribute('x', rect.x + 18); // rect.width / 2
+          textElement.setAttribute('y', rect.y + 8); // rect.height / 2
+          textElement.setAttribute('class', 'treemap-text');
+
+          let label = '';
+          if (rect.isLeaf) {
+            console.log(rect.data)
+            if (rect.data.name) {
+              label = rect.data.name;
+              if (rect.data.change !== undefined) {
+                label += `\\n${rect.data.change > 0 ? '+' : ''}${rect.data.change.toFixed(1)}%`;
+              }
+            } else if (rect.data.label) {
+              label = rect.data.label;
+            } else {
+              label = rect.value.toString();
+            }
+          } else {
+            console.log(rect);
+            if (rect.data.label) {
+              label = rect.data.label;
+              if (rect.data.change !== undefined) {
+                label += `\\n${rect.data.change > 0 ? '+' : ''}${rect.data.change.toFixed(1)}%`;
+              }
+            } else {
+              label = rect.value.toString();
+            }
+          }
+
+          // Handle multiline text
+          const lines = label.split('\\n');
+          if (lines.length > 1) {
+            lines.forEach((line, i) => {
+              const tspan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+              tspan.setAttribute('x', rect.x + rect.width / 2);
+              tspan.setAttribute('dy', i === 0 ? '-0.3em' : '1.2em');
+              tspan.textContent = line;
+              textElement.appendChild(tspan);
+            });
+          } else {
+            textElement.textContent = label;
+          }
+
+          svg.appendChild(textElement);
+        }
+      });
+
+      console.log('Generated rectangles:', rectangles);
+    }
+
+    function loadStockData() {
+      renderTreemap(stockData, 'Stock Portfolio Treemap');
+    }
+
+    function loadSalesData() {
+      renderTreemap(salesData, 'Sales Revenue Treemap');
+    }
+
+    function loadSimpleData() {
+      renderTreemap(simpleData, 'Simple Number Treemap');
+    }
+
+    // Load initial data
+    loadStockData();
+  </script>
+</body>
+
+</html>

@@ -1,47 +1,47 @@
-function getDims(itm, w2, s2, key) {
-  const a = itm._normalized;
-  const ar = w2 * a / s2;
-  const d1 = Math.sqrt(a * ar);
-  const d2 = a / d1;
-  const w = key === '_ix' ? d1 : d2;
-  const h = key === '_ix' ? d2 : d1;
+function getDims(item, sideSquared, sumSquared, dimensionKey) {
+  const normalizedArea = item._normalized;
+  const aspectRatio = sideSquared * normalizedArea / sumSquared;
+  const primaryDimension = Math.sqrt(normalizedArea * aspectRatio);
+  const secondaryDimension = normalizedArea / primaryDimension;
+  const width = dimensionKey === '_ix' ? primaryDimension : secondaryDimension;
+  const height = dimensionKey === '_ix' ? secondaryDimension : primaryDimension;
 
-  return {d1, d2, w, h};
+  return {d1: primaryDimension, d2: secondaryDimension, w: width, h: height};
 }
 
-const getX = (rect, w) => rect.rtl ? rect.x + rect.iw - w : rect.x + rect._ix;
+const getX = (rectangle, width) => rectangle.rtl ? rectangle.x + rectangle.iw - width : rectangle.x + rectangle._ix;
 
-function buildRow(rect, itm, dims, sum) {
-  const r = {
-    x: getX(rect, dims.w),
-    y: rect.y + rect._iy,
-    w: dims.w,
-    h: dims.h,
-    a: itm._normalized,
-    v: itm.value,
-    vs: itm.values,
+function buildRow(rectangle, item, dimensions, sum) {
+  const rowData = {
+    x: getX(rectangle, dimensions.w),
+    y: rectangle.y + rectangle._iy,
+    w: dimensions.w,
+    h: dimensions.h,
+    a: item._normalized,
+    v: item.value,
+    vs: item.values,
     s: sum,
-    _data: itm._data
+    _data: item._data
   };
-  if (itm.group) {
-    r.g = itm.group;
-    r.l = itm.level;
-    r.gs = itm.groupSum;
+  if (item.group) {
+    rowData.g = item.group;
+    rowData.l = item.level;
+    rowData.gs = item.groupSum;
   }
-  return r;
+  return rowData;
 }
 
 export default class Rect {
-  constructor(r) {
-    r = r || {w: 1, h: 1};
-    this.rtl = !!r.rtl;
-    this.unsorted = !!r.unsorted;
-    this.x = r.x || r.left || 0;
-    this.y = r.y || r.top || 0;
+  constructor(rectConfig) {
+    rectConfig = rectConfig || {w: 1, h: 1};
+    this.rtl = !!rectConfig.rtl;
+    this.unsorted = !!rectConfig.unsorted;
+    this.x = rectConfig.x || rectConfig.left || 0;
+    this.y = rectConfig.y || rectConfig.top || 0;
     this._ix = 0;
     this._iy = 0;
-    this.w = r.w || r.width || (r.right - r.left);
-    this.h = r.h || r.height || (r.bottom - r.top);
+    this.w = rectConfig.w || rectConfig.width || (rectConfig.right - rectConfig.left);
+    this.h = rectConfig.h || rectConfig.height || (rectConfig.bottom - rectConfig.top);
   }
 
   get area() {
@@ -57,34 +57,34 @@ export default class Rect {
   }
 
   get dir() {
-    const ih = this.ih;
-    return ih <= this.iw && ih > 0 ? 'y' : 'x';
+    const innerHeight = this.ih;
+    return innerHeight <= this.iw && innerHeight > 0 ? 'y' : 'x';
   }
 
   get side() {
     return this.dir === 'x' ? this.iw : this.ih;
   }
 
-  map(arr) {
-    const {dir, side} = this;
-    const key = dir === 'x' ? '_ix' : '_iy';
-    const sum = arr.nsum;
-    const row = arr.get();
-    const w2 = side * side;
-    const s2 = sum * sum;
-    const ret = [];
-    let maxd2 = 0;
-    let totd1 = 0;
-    for (const itm of row) {
-      const dims = getDims(itm, w2, s2, key);
-      totd1 += dims.d1;
-      maxd2 = Math.max(maxd2, dims.d2);
-      ret.push(buildRow(this, itm, dims, arr.sum));
-      this[key] += dims.d1;
+  map(statArray) {
+    const {dir: direction, side} = this;
+    const dimensionKey = direction === 'x' ? '_ix' : '_iy';
+    const sum = statArray.nsum;
+    const row = statArray.get();
+    const sideSquared = side * side;
+    const sumSquared = sum * sum;
+    const results = [];
+    let maxSecondaryDimension = 0;
+    let totalPrimaryDimension = 0;
+    for (const item of row) {
+      const dimensions = getDims(item, sideSquared, sumSquared, dimensionKey);
+      totalPrimaryDimension += dimensions.d1;
+      maxSecondaryDimension = Math.max(maxSecondaryDimension, dimensions.d2);
+      results.push(buildRow(this, item, dimensions, statArray.sum));
+      this[dimensionKey] += dimensions.d1;
     }
 
-    this[dir === 'x' ? '_iy' : '_ix'] += maxd2;
-    this[key] -= totd1;
-    return ret;
+    this[direction === 'x' ? '_iy' : '_ix'] += maxSecondaryDimension;
+    this[dimensionKey] -= totalPrimaryDimension;
+    return results;
   }
 }
